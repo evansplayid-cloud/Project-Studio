@@ -16,19 +16,12 @@ let activeRoute = 'overview';
 let selectedProjectId = state.lastOpenedProjectId || null;
 let activeProjectTab = 'overview';
 let aiDrawerOpen = false;
-let aiMode = 'AI Assistant Chat';
+let aiMode = UNIFIED_AI_MODE;
 let aiLoading = false;
 let aiError = '';
 let mobileMenuOpen = false;
 
-const AI_MODES = [
-  'AI Planning',
-  'AI Roadmap Generator',
-  'AI Suggestions',
-  'AI Project Analysis',
-  'AI Task Generator',
-  'AI Assistant Chat'
-];
+const UNIFIED_AI_MODE = 'Project Studio AI';
 
 function icon(name, cls = 'w-4 h-4') {
   return `<i data-lucide="${name}" class="${cls}"></i>`;
@@ -967,108 +960,133 @@ function renderAiDrawer() {
   const activeProj = state.projects.find((p) => p.id === selectedProjectId) || state.projects[0] || null;
 
   return `
-    <div class="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]">
-      <div class="w-full max-w-lg ps-surface h-full flex flex-col border-l">
-        <div class="p-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            ${icon('sparkles', 'w-4 h-4 ps-accent-text')}
-            <div>
-              <div class="text-sm font-semibold">Project Studio AI</div>
-              <div class="text-[11px] text-[var(--text-secondary)]">
-                Konteks: ${escapeHtml(activeProj ? activeProj.name : 'Workspace Umum')}
+    <div class="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs">
+      <div class="w-full max-w-xl ps-surface h-full flex flex-col border-l shadow-2xl">
+        <div class="px-4 py-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between ps-glass-subtle">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shrink-0">
+              ${icon('sparkles', 'w-4 h-4 ps-accent-text')}
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold flex items-center gap-2">
+                <span>Project Studio AI</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              </div>
+              <div class="text-[11px] text-[var(--text-secondary)] truncate">
+                ${escapeHtml(activeProj ? 'Konteks: ' + activeProj.name : 'Mode Tunggal · Perencanaan, Roadmap, Tugas & Analisis')}
               </div>
             </div>
           </div>
-          <button id="closeAiDrawerBtn" class="p-1.5 rounded-lg hover:bg-slate-500/10">
+          <button id="closeAiDrawerBtn" class="p-2 rounded-full hover:bg-slate-500/15 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition" aria-label="Tutup chat">
             ${icon('x', 'w-4 h-4')}
           </button>
         </div>
 
-        <div class="p-3 border-b border-[var(--border-subtle)] flex flex-wrap gap-1.5">
-          ${AI_MODES.map(
-            (m) => `
-            <button
-              data-ai-mode="${m}"
-              class="ai-mode-btn px-2.5 py-1 rounded-md text-[11px] font-medium ${
-                aiMode === m
-                  ? 'ps-accent-bg text-slate-950 font-semibold'
-                  : 'ps-surface-elevated text-[var(--text-secondary)]'
-              }"
-            >${m}</button>
-          `
-          ).join('')}
-        </div>
-
-        <div id="aiMessagesContainer" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+        <div id="aiMessagesContainer" class="ps-chat-scroll flex-1 overflow-y-auto px-4 py-5 space-y-5 text-[13px]">
           ${
             aiError
-              ? `<div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300">${escapeHtml(aiError)}</div>`
+              ? `<div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">${escapeHtml(aiError)}</div>`
               : ''
           }
           ${
             state.aiHistory.length
               ? state.aiHistory
-                  .map(
-                    (msg, msgIdx) => `
-                <div class="space-y-2">
-                  <div class="ps-surface-elevated rounded-xl p-3.5 space-y-2">
-                    <div class="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                      <span class="font-semibold text-[var(--text-primary)]">${msg.role === 'user' ? 'Anda' : 'Project Studio AI'}</span>
-                      <span class="font-mono-code">${escapeHtml(msg.mode || '')}</span>
-                    </div>
-                    <div class="whitespace-pre-line leading-relaxed">${escapeHtml(msg.text)}</div>
-                  </div>
+                  .map((msg, msgIdx) => {
+                    const isUser = msg.role === 'user';
+                    if (isUser) {
+                      return `
+                        <div class="flex justify-end">
+                          <div class="ps-user-bubble max-w-[82%] px-4 py-2.5 shadow-sm">
+                            <div class="whitespace-pre-line leading-relaxed">${escapeHtml(msg.text)}</div>
+                          </div>
+                        </div>
+                      `;
+                    }
+                    return `
+                      <div class="flex items-start gap-2.5">
+                        <div class="w-7 h-7 rounded-full ps-surface-elevated border border-sky-400/25 flex items-center justify-center shrink-0 mt-0.5">
+                          ${icon('bot', 'w-3.5 h-3.5 ps-accent-text')}
+                        </div>
+                        <div class="flex-1 min-w-0 space-y-2.5">
+                          <div class="ps-ai-bubble max-w-[92%] px-4 py-3">
+                            <div class="whitespace-pre-line leading-relaxed">${escapeHtml(msg.text)}</div>
+                          </div>
 
-                  ${
-                    Array.isArray(msg.proposedActions) && msg.proposedActions.length
-                      ? `<div class="space-y-2 pl-2">
-                          <div class="text-[11px] font-semibold text-[var(--text-secondary)]">Usulan Tindakan (Butuh Persetujuan):</div>
-                          ${msg.proposedActions
-                            .map(
-                              (act, actIdx) => `
-                            <div class="ps-surface rounded-lg p-3 border border-sky-400/30 flex items-start justify-between gap-2">
-                              <div class="space-y-0.5 min-w-0">
-                                <div class="font-mono-code text-[10px] ps-accent-text">${escapeHtml(act.type)}</div>
-                                <div class="font-semibold">${escapeHtml(act.title)}</div>
-                                ${act.description ? `<div class="text-[var(--text-secondary)]">${escapeHtml(act.description)}</div>` : ''}
-                              </div>
-                              <button
-                                data-apply-action="${msgIdx}:${actIdx}"
-                                class="apply-ai-action-btn shrink-0 px-2.5 py-1.5 rounded-md ps-accent-bg text-slate-950 font-semibold text-[11px]"
-                              >Terapkan</button>
-                            </div>
-                          `
-                            )
-                            .join('')}
-                        </div>`
-                      : ''
-                  }
-                </div>
-              `
-                  )
+                          ${
+                            Array.isArray(msg.proposedActions) && msg.proposedActions.length
+                              ? `<div class="max-w-[92%] space-y-2 pt-0.5">
+                                  <div class="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 px-1">
+                                    ${icon('wand-2', 'w-3 h-3 ps-accent-text')}
+                                    <span>Saran tindakan siap diterapkan:</span>
+                                  </div>
+                                  ${msg.proposedActions
+                                    .map(
+                                      (act, actIdx) => `
+                                    <div class="ps-surface rounded-xl p-3 border border-sky-400/25 flex items-center justify-between gap-3">
+                                      <div class="space-y-0.5 min-w-0">
+                                        <div class="font-mono-code text-[10px] uppercase tracking-wider ps-accent-text">${escapeHtml(act.type)}</div>
+                                        <div class="font-semibold text-xs truncate">${escapeHtml(act.title)}</div>
+                                        ${act.description ? `<div class="text-[11px] text-[var(--text-secondary)] line-clamp-2">${escapeHtml(act.description)}</div>` : ''}
+                                      </div>
+                                      <button
+                                        data-apply-action="${msgIdx}:${actIdx}"
+                                        class="apply-ai-action-btn shrink-0 px-3 py-1.5 rounded-lg ps-accent-bg text-slate-950 font-semibold text-xs hover:opacity-90 transition"
+                                      >Terapkan</button>
+                                    </div>
+                                  `
+                                    )
+                                    .join('')}
+                                </div>`
+                              : ''
+                          }
+                        </div>
+                      </div>
+                    `;
+                  })
                   .join('')
-              : `<div class="text-center text-[var(--text-secondary)] py-10 space-y-1">
-                  <div class="font-medium text-[var(--text-primary)]">Siap membantu perencanaan & analisis proyek</div>
-                  <p>Tanyakan rencana pengembangan, roadmap, tugas, atau hambatan proyek aktif Anda.</p>
+              : `<div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 space-y-2.5">
+                  <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center">
+                    ${icon('sparkles', 'w-5 h-5 ps-accent-text')}
+                  </div>
+                  <div class="text-sm font-semibold">Mulai ngobrol dengan Project Studio AI</div>
+                  <p class="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
+                    Cukup ketik apa yang kamu butuhkan — mulai dari rencana proyek, roadmap, analisis progres, ide fitur, sampai pembuatan tugas.
+                  </p>
                  </div>`
           }
           ${
             aiLoading
-              ? `<div class="p-3 rounded-lg ps-surface-elevated text-[var(--text-secondary)] font-mono-code">Memproses permintaan ke Gemini API...</div>`
+              ? `<div class="flex items-start gap-2.5">
+                  <div class="w-7 h-7 rounded-full ps-surface-elevated border border-sky-400/25 flex items-center justify-center shrink-0">
+                    ${icon('bot', 'w-3.5 h-3.5 ps-accent-text')}
+                  </div>
+                  <div class="ps-ai-bubble px-4 py-3 text-xs text-[var(--text-secondary)] flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping inline-block"></span>
+                    <span>Sedang mengetik jawaban...</span>
+                  </div>
+                 </div>`
               : ''
           }
         </div>
 
-        <form id="aiChatForm" class="p-3 border-t border-[var(--border-subtle)] flex gap-2">
-          <input
-            name="prompt"
-            required
-            placeholder="Tulis pertanyaan atau instruksi..."
-            class="flex-1 px-3 py-2 rounded-lg ps-surface-elevated text-xs focus:outline-none"
-          />
-          <button type="submit" ${aiLoading ? 'disabled' : ''} class="px-3.5 py-2 rounded-lg ps-accent-bg text-slate-950 text-xs font-semibold disabled:opacity-50">
-            Kirim
-          </button>
+        <form id="aiChatForm" class="p-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div class="flex items-center gap-2 ps-surface-elevated rounded-2xl px-3 py-1.5 focus-within:border-sky-400/60 transition">
+            <input
+              name="prompt"
+              required
+              autocomplete="off"
+              placeholder="Ketik pesan, rencana, roadmap, atau tugas..."
+              class="flex-1 bg-transparent py-2 text-[13px] focus:outline-none"
+            />
+            <button
+              type="submit"
+              ${aiLoading ? 'disabled' : ''}
+              class="w-9 h-9 rounded-xl ps-accent-bg text-slate-950 flex items-center justify-center shrink-0 hover:opacity-90 disabled:opacity-40 transition"
+              aria-label="Kirim pesan"
+            >
+              ${icon('send', 'w-4 h-4')}
+            </button>
+          </div>
         </form>
       </div>
     </div>
@@ -1211,6 +1229,10 @@ function render() {
 
   createIcons({ icons });
   bindEvents();
+  const chatBox = document.getElementById('aiMessagesContainer');
+  if (chatBox) {
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
 }
 
 function bindEvents() {
@@ -1274,12 +1296,7 @@ function bindEvents() {
     });
   });
 
-  document.querySelectorAll('.ai-mode-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      aiMode = btn.getAttribute('data-ai-mode') || 'AI Assistant Chat';
-      render();
-    });
-  });
+
 
   document.getElementById('aiChatForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();

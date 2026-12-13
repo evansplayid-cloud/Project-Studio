@@ -108,7 +108,7 @@ export async function askProjectStudioAI({ state, projectId, mode, userPrompt })
   const systemInstruction = [
     'Anda adalah Project Studio AI, asisten manajemen pengembangan aplikasi pribadi berbahasa Indonesia.',
     'Selalu gunakan data konteks proyek yang diberikan untuk menjawab secara spesifik, realistis, dan terukur.',
-    'Mode aktif saat ini: ' + mode + '.',
+    'Anda beroperasi dalam mode tunggal serbaguna yang mencakup perencanaan (planning), pembuatan roadmap, saran/optimasi, analisis proyek, pembuatan tugas/task, jurnal, milestone, serta tanya jawab umum secara otomatis sesuai konteks permintaan pengguna.',
     'Jika pengguna meminta roadmap, tugas, analisis, jurnal, atau milestone, sertakan usulan terstruktur pada proposed_actions agar pengguna bisa meninjau dan menyetujuinya.',
     'Jika tidak ada perubahan data yang diperlukan, kembalikan proposed_actions sebagai array kosong [].'
   ].join(' ');
