@@ -78,3 +78,99 @@ body {
   border: 1px solid var(--border-subtle);
   border-radius: 18px 18px 18px 4px;
 }
+
+
+/* Rich AI Markdown-like Formatting */
+.ps-rich-text > *:first-child {
+  margin-top: 0;
+}
+.ps-rich-text > *:last-child {
+  margin-bottom: 0;
+}
+.ps-rich-text p {
+  margin: 0.45rem 0;
+  line-height: 1.6;
+}
+.ps-rich-text h1,
+.ps-rich-text h2,
+.ps-rich-text h3 {
+  font-weight: 600;
+  margin: 0.7rem 0 0.35rem;
+  line-height: 1.35;
+}
+.ps-rich-text h1 { font-size: 1rem; }
+.ps-rich-text h2 { font-size: 0.92rem; }
+.ps-rich-text h3 { font-size: 0.85rem; color: var(--accent); }
+.ps-rich-text ul,
+.ps-rich-text ol {
+  margin: 0.4rem 0;
+  padding-left: 1.25rem;
+}
+.ps-rich-text ul { list-style-type: disc; }
+.ps-rich-text ol { list-style-type: decimal; }
+.ps-rich-text li {
+  margin: 0.22rem 0;
+  line-height: 1.5;
+}
+.ps-rich-text blockquote {
+  margin: 0.55rem 0;
+  padding: 0.45rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: rgba(56, 189, 248, 0.08);
+  border-radius: 0 8px 8px 0;
+  color: var(--text-secondary);
+}
+.ps-rich-box {
+  margin: 0.6rem 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+body.light-theme .ps-rich-box {
+  background: rgba(241, 245, 249, 0.9);
+  border-color: rgba(2, 132, 199, 0.22);
+}
+.ps-rich-code-inline {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.85em;
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--accent);
+}
+.ps-rich-code-block {
+  margin: 0.55rem 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: #060911;
+  border: 1px solid var(--border-subtle);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.78rem;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.ps-rich-table-wrap {
+  margin: 0.55rem 0;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+.ps-rich-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.ps-rich-table th,
+.ps-rich-table td {
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+}
+.ps-rich-table th {
+  background: rgba(148, 163, 184, 0.1);
+  font-weight: 600;
+}
+.ps-rich-table tr:last-child td {
+  border-bottom: none;
+}

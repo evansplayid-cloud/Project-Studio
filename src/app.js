@@ -35,6 +35,231 @@ function escapeHtml(str = '') {
     .replace(/"/g, '&quot;');
 }
 
+function getNextDailyResetWitaInfo(nowDate = new Date()) {
+  const witaOffsetMs = 8 * 60 * 60 * 1000;
+  const resetHourWita = 16; // 00:00 PST (UTC-8) = 16:00 WITA (UTC+8)
+
+  const witaNow = new Date(nowDate.getTime() + witaOffsetMs);
+  const year = witaNow.getUTCFullYear();
+  const month = witaNow.getUTCMonth();
+  const date = witaNow.getUTCDate();
+  const hour = witaNow.getUTCHours();
+  const minute = witaNow.getUTCMinutes();
+
+  let targetDay = date;
+  if (hour > resetHourWita || (hour === resetHourWita && minute > 0)) {
+    targetDay = date + 1;
+  }
+
+  const targetWitaAsUtcMs = Date.UTC(year, month, targetDay, resetHourWita, 0, 0);
+  const targetRealDate = new Date(targetWitaAsUtcMs - witaOffsetMs);
+  const targetWitaDisplay = new Date(targetRealDate.getTime() + witaOffsetMs);
+
+  const formattedDate = targetWitaDisplay.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  });
+
+  return {
+    formatted: `${formattedDate} Pukul 16.00 WITA`
+  };
+}
+
+function formatInlineMarkdown(raw = '') {
+  // Tokenize code spans first so markdown inside inline code isn't mangled
+  const codeTokens = [];
+  let text = String(raw).replace(/`([^`]+)`/g, (_, codeStr) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code class="ps-rich-code-inline">${escapeHtml(codeStr)}</code>`);
+    return `@@CODETOKEN_${idx}@@`;
+  });
+
+  text = escapeHtml(text);
+
+  // Bold **text** or __text__
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+
+  // Italic *text* or _text_ (avoiding double asterisks)
+  text = text.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+  text = text.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+
+  // Restore inline code
+  text = text.replace(/@@CODETOKEN_(\d+)@@/g, (_, i) => codeTokens[Number(i)] || '');
+  return text;
+}
+
+function renderRichText(raw = '') {
+  const src = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!src) return '';
+
+  // Extract fenced code blocks first
+  const codeBlocks = [];
+  let working = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, codeBody) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(`<pre class="ps-rich-code-block"><code>${escapeHtml(codeBody.trimEnd())}</code></pre>`);
+    return `\n@@CODEBLOCK_${idx}@@\n`;
+  });
+
+  // Extract :::box Title\nbody\n::: blocks
+  const boxes = [];
+  working = working.replace(/:::box(?:\s+([^\n]+))?\n([\s\S]*?):::/g, (_, boxTitle, boxBody) => {
+    const idx = boxes.length;
+    const titleHtml = boxTitle
+      ? `<div class="text-xs font-semibold ps-accent-text mb-1">${formatInlineMarkdown(boxTitle.trim())}</div>`
+      : '';
+    boxes.push(
+      `<div class="ps-rich-box">${titleHtml}<div class="text-xs leading-relaxed">${formatInlineMarkdown(
+        boxBody.trim()
+      ).replace(/\n/g, '<br/>')}</div></div>`
+    );
+    return `\n@@BOXTOKEN_${idx}@@\n`;
+  });
+
+  const lines = working.split('\n');
+  const htmlParts = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    const codeMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+    if (codeMatch) {
+      htmlParts.push(codeBlocks[Number(codeMatch[1])] || '');
+      i += 1;
+      continue;
+    }
+
+    const boxMatch = trimmed.match(/^@@BOXTOKEN_(\d+)@@$/);
+    if (boxMatch) {
+      htmlParts.push(boxes[Number(boxMatch[1])] || '');
+      i += 1;
+      continue;
+    }
+
+    // Headings
+    if (trimmed.startsWith('### ')) {
+      htmlParts.push(`<h3>${formatInlineMarkdown(trimmed.slice(4))}</h3>`);
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith('## ')) {
+      htmlParts.push(`<h2>${formatInlineMarkdown(trimmed.slice(3))}</h2>`);
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith('# ')) {
+      htmlParts.push(`<h1>${formatInlineMarkdown(trimmed.slice(2))}</h1>`);
+      i += 1;
+      continue;
+    }
+
+    // Markdown Table detection
+    if (
+      trimmed.startsWith('|') &&
+      i + 1 < lines.length &&
+      /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?$/.test(lines[i + 1].trim())
+    ) {
+      const parseRow = (r) =>
+        r
+          .trim()
+          .replace(/^\||\|$/g, '')
+          .split('|')
+          .map((c) => formatInlineMarkdown(c.trim()));
+
+      const headers = parseRow(trimmed);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(parseRow(lines[i]));
+        i += 1;
+      }
+      htmlParts.push(`
+        <div class="ps-rich-table-wrap">
+          <table class="ps-rich-table">
+            <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
+            <tbody>${rows
+              .map((r) => `<tr>${r.map((cell) => `<td>${cell}</td>`).join('')}</tr>`)
+              .join('')}</tbody>
+          </table>
+        </div>
+      `);
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith('>')) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i += 1;
+      }
+      htmlParts.push(
+        `<blockquote>${formatInlineMarkdown(quoteLines.join('\n')).replace(/\n/g, '<br/>')}</blockquote>`
+      );
+      continue;
+    }
+
+    // Unordered list
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(`<li>${formatInlineMarkdown(lines[i].trim().replace(/^[-*•]\s+/, ''))}</li>`);
+        i += 1;
+      }
+      htmlParts.push(`<ul>${items.join('')}</ul>`);
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(`<li>${formatInlineMarkdown(lines[i].trim().replace(/^\d+\.\s+/, ''))}</li>`);
+        i += 1;
+      }
+      htmlParts.push(`<ol>${items.join('')}</ol>`);
+      continue;
+    }
+
+    // Paragraph
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,3}\s|>|[-*•]\s+|\d+\.\s+|@@(CODEBLOCK|BOXTOKEN)_\d+@@$)/.test(lines[i].trim())
+    ) {
+      paraLines.push(lines[i].trim());
+      i += 1;
+    }
+    htmlParts.push(`<p>${formatInlineMarkdown(paraLines.join('\n')).replace(/\n/g, '<br/>')}</p>`);
+  }
+
+  return `<div class="ps-rich-text">${htmlParts.join('')}</div>`;
+}
+
+function getActionPreviewText(act = {}) {
+  const parts = [];
+  if (act.priority) parts.push(`Prioritas: ${act.priority}`);
+  if (act.category) parts.push(`Kategori: ${act.category}`);
+  if (act.target_date) parts.push(`Target: ${act.target_date}`);
+  if (act.match_title) parts.push(`Target cocok: "${act.match_title}"`);
+  if (act.description) parts.push(act.description);
+  return parts.join(' · ');
+}
+
+function isDestructiveAction(act = {}) {
+  return act.type === 'delete_task' || act.type === 'delete_roadmap_stage';
+}
+
 function formatDate(iso) {
   if (!iso) return '-';
   const d = new Date(iso);
@@ -56,33 +281,121 @@ function commit() {
   render();
 }
 
-function applyProposedAction(action, projectId) {
+function normalizeTitle(str = '') {
+  return String(str).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function reindexProjectStages(projectId) {
+  const ordered = state.stages
+    .filter((s) => s.projectId === projectId)
+    .sort((a, b) => a.order - b.order);
+  ordered.forEach((stg, i) => {
+    stg.order = i + 1;
+  });
+}
+
+function executeActionData(action, projectId) {
   const targetProj = state.projects.find((p) => p.id === projectId) || state.projects[0];
   if (!targetProj) {
-    alert('Buat atau pilih proyek terlebih dahulu sebelum menerapkan aksi AI.');
-    return;
+    return 'Buat atau pilih proyek terlebih dahulu sebelum menerapkan aksi AI.';
   }
 
   if (action.type === 'add_roadmap_stage') {
     const existing = state.stages.filter((s) => s.projectId === targetProj.id);
     const nextOrder = existing.length + 1;
+    const stageTitle = action.title || `Tahap ${nextOrder}`;
     state.stages.push({
       id: 'stg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       projectId: targetProj.id,
-      title: action.title || `Tahap ${nextOrder}`,
+      title: stageTitle,
       status: 'Not Started',
       order: nextOrder
     });
     recordActivity(state, {
       projectId: targetProj.id,
       action: 'AI Menambah Tahap Roadmap',
-      detail: action.title
+      detail: stageTitle
     });
-  } else if (action.type === 'create_task') {
+    return `Menambahkan tahap roadmap: "${stageTitle}"`;
+  }
+
+  if (action.type === 'delete_roadmap_stage') {
+    const targetKey = normalizeTitle(action.match_title || action.title || '');
+    const before = state.stages.filter((s) => s.projectId === targetProj.id);
+    const remaining = before.filter((s) => {
+      const sKey = normalizeTitle(s.title);
+      if (!targetKey) return true;
+      return !(sKey === targetKey || sKey.includes(targetKey) || targetKey.includes(sKey));
+    });
+    const removedCount = before.length - remaining.length;
+    if (removedCount > 0) {
+      state.stages = state.stages.filter((s) => s.projectId !== targetProj.id).concat(remaining);
+      reindexProjectStages(targetProj.id);
+      recordActivity(state, {
+        projectId: targetProj.id,
+        action: 'AI Menghapus Tahap Roadmap',
+        detail: `${action.match_title || action.title} (${removedCount} tahap)`
+      });
+      return `Menghapus ${removedCount} tahap roadmap terkait "${action.match_title || action.title}"`;
+    }
+    return `Tidak ditemukan tahap roadmap yang cocok dengan "${action.match_title || action.title}"`;
+  }
+
+  if (action.type === 'deduplicate_roadmap_stages') {
+    const projStages = state.stages
+      .filter((s) => s.projectId === targetProj.id)
+      .sort((a, b) => a.order - b.order);
+    const seen = new Set();
+    const uniqueStages = [];
+    let removed = 0;
+
+    for (const stg of projStages) {
+      const key = normalizeTitle(stg.title);
+      if (key && seen.has(key)) {
+        removed += 1;
+      } else {
+        if (key) seen.add(key);
+        uniqueStages.push(stg);
+      }
+    }
+
+    state.stages = state.stages.filter((s) => s.projectId !== targetProj.id).concat(uniqueStages);
+    reindexProjectStages(targetProj.id);
+    recordActivity(state, {
+      projectId: targetProj.id,
+      action: 'AI Merapikan Duplikasi Roadmap',
+      detail: `${removed} duplikasi dihapus`
+    });
+    return `Merapikan roadmap: ${removed} tahap duplikat dihapus (tersisa ${uniqueStages.length} tahap unik)`;
+  }
+
+  if (action.type === 'delete_task') {
+    const targetKey = normalizeTitle(action.match_title || action.title || '');
+    const before = state.tasks.filter((t) => t.projectId === targetProj.id);
+    const kept = before.filter((t) => {
+      const tKey = normalizeTitle(t.title);
+      if (!targetKey) return true;
+      return !(tKey === targetKey || tKey.includes(targetKey) || targetKey.includes(tKey));
+    });
+    const removedCount = before.length - kept.length;
+    if (removedCount > 0) {
+      state.tasks = state.tasks.filter((t) => t.projectId !== targetProj.id).concat(kept);
+      recordActivity(state, {
+        projectId: targetProj.id,
+        action: 'AI Menghapus Tugas',
+        detail: `${action.match_title || action.title} (${removedCount} tugas)`
+      });
+      return `Menghapus ${removedCount} tugas terkait "${action.match_title || action.title}"`;
+    }
+    return `Tidak ditemukan tugas yang cocok dengan "${action.match_title || action.title}"`;
+  }
+
+  if (action.type === 'create_task') {
+    const taskTitle = action.title || 'Tugas Baru dari AI';
     state.tasks.push({
       id: 'tsk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       projectId: targetProj.id,
-      title: action.title || 'Tugas Baru dari AI',
+      title: taskTitle,
       description: action.description || '',
       priority: ['Low', 'Medium', 'High', 'Critical'].includes(action.priority) ? action.priority : 'Medium',
       status: 'Not Started',
@@ -92,26 +405,35 @@ function applyProposedAction(action, projectId) {
     recordActivity(state, {
       projectId: targetProj.id,
       action: 'AI Membuat Tugas',
-      detail: action.title
+      detail: taskTitle
     });
-  } else if (action.type === 'create_milestone') {
+    return `Membuat tugas: "${taskTitle}" (${action.priority || 'Medium'})`;
+  }
+
+  if (action.type === 'create_milestone') {
+    const msTitle = action.title || 'Milestone Baru';
     state.milestones.push({
       id: 'ms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       projectId: targetProj.id,
-      title: action.title || 'Milestone Baru',
+      title: msTitle,
       targetDate: action.target_date || '',
       completed: false
     });
     recordActivity(state, {
       projectId: targetProj.id,
       action: 'AI Membuat Milestone',
-      detail: action.title
+      detail: msTitle
     });
-  } else if (action.type === 'create_journal' || action.type === 'save_analysis_journal') {
+    return `Membuat milestone: "${msTitle}"`;
+  }
+
+  if (action.type === 'create_journal' || action.type === 'save_analysis_journal') {
+    const jrnTitle =
+      action.title || (action.type === 'save_analysis_journal' ? 'Hasil Analisis AI' : 'Catatan Jurnal AI');
     state.journals.unshift({
       id: 'jrn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       projectId: targetProj.id,
-      title: action.title || (action.type === 'save_analysis_journal' ? 'Hasil Analisis AI' : 'Catatan Jurnal AI'),
+      title: jrnTitle,
       category: action.category || (action.type === 'save_analysis_journal' ? 'AI Analysis' : 'Development'),
       summary: action.description || '',
       doneItems: Array.isArray(action.done_items) ? action.done_items : [],
@@ -121,11 +443,40 @@ function applyProposedAction(action, projectId) {
     recordActivity(state, {
       projectId: targetProj.id,
       action: action.type === 'save_analysis_journal' ? 'AI Menyimpan Analisis' : 'AI Membuat Jurnal',
-      detail: action.title
+      detail: jrnTitle
     });
+    return `Menyimpan catatan jurnal: "${jrnTitle}"`;
   }
 
+  return `Menerapkan aksi: ${action.title || action.type}`;
+}
+
+function applyProposedAction(msgIdx, actIdx, projectId) {
+  const msg = state.aiHistory[msgIdx];
+  const action = msg?.proposedActions?.[actIdx];
+  if (!action || action.applied || action.rejected) return;
+
+  const summary = executeActionData(action, projectId);
+  action.applied = true;
+  action.appliedDetail = summary;
+  msg.appliedChanges = Array.isArray(msg.appliedChanges) ? msg.appliedChanges : [];
+  msg.appliedChanges.push(summary);
   commit();
+}
+
+function rejectProposedAction(msgIdx, actIdx) {
+  const msg = state.aiHistory[msgIdx];
+  const action = msg?.proposedActions?.[actIdx];
+  if (!action || action.applied || action.rejected) return;
+  action.rejected = true;
+  commit();
+}
+
+function isUserDirectCommand(promptText = '') {
+  const q = String(promptText).toLowerCase();
+  return /(hapus|bersihkan|rapikan|buang|delete|remove|dedup|duplikat|buatkan|bikin|tambahkan|tambah|susun|generate)/i.test(
+    q
+  );
 }
 
 function renderSidebar() {
@@ -578,12 +929,17 @@ function renderProjectDetail() {
                     <span class="font-mono-code text-[var(--text-secondary)]">${String(idx + 1).padStart(2, '0')}</span>
                     <span class="font-medium truncate">${escapeHtml(s.title)}</span>
                   </div>
-                  <select data-stage-status="${s.id}" class="stage-status-select px-2.5 py-1 rounded-md bg-transparent border border-[var(--border-subtle)] text-xs">
-                    <option value="Not Started" ${s.status === 'Not Started' ? 'selected' : ''}>Not Started</option>
-                    <option value="In Progress" ${s.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
-                    <option value="On Hold" ${s.status === 'On Hold' ? 'selected' : ''}>On Hold</option>
-                    <option value="Completed" ${s.status === 'Completed' ? 'selected' : ''}>Completed</option>
-                  </select>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <select data-stage-status="${s.id}" class="stage-status-select px-2.5 py-1 rounded-md bg-transparent border border-[var(--border-subtle)] text-xs">
+                      <option value="Not Started" ${s.status === 'Not Started' ? 'selected' : ''}>Not Started</option>
+                      <option value="In Progress" ${s.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                      <option value="On Hold" ${s.status === 'On Hold' ? 'selected' : ''}>On Hold</option>
+                      <option value="Completed" ${s.status === 'Completed' ? 'selected' : ''}>Completed</option>
+                    </select>
+                    <button data-delete-stage="${s.id}" class="delete-stage-btn p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/10" title="Hapus tahap">
+                      ${icon('trash-2', 'w-3.5 h-3.5')}
+                    </button>
+                  </div>
                 </div>
               `
                   )
@@ -958,6 +1314,26 @@ function renderSecondaryPages() {
 function renderAiDrawer() {
   if (!aiDrawerOpen) return '';
   const activeProj = state.projects.find((p) => p.id === selectedProjectId) || state.projects[0] || null;
+  const hasAssistantMsg = state.aiHistory.some((m) => m.role === 'assistant');
+
+  const quickChips = [
+    {
+      label: 'Pecah Task Besar',
+      prompt: 'Pecah pekerjaan besar yang paling mendesak di proyek ini jadi beberapa task prioritas yang jelas.'
+    },
+    {
+      label: 'Ringkasan Standup',
+      prompt: 'Buatin ringkasan progres & daily standup singkat dari task, roadmap, dan jurnal proyek ini.'
+    },
+    {
+      label: 'Cek Blocker & Risiko',
+      prompt: 'Cek potensi blocker, task nyangkut, atau risiko jadwal di proyek ini dan kasih solusi praktis.'
+    },
+    {
+      label: 'Rapikan Roadmap',
+      prompt: 'Cek apakah ada tahap roadmap yang duplikat atau kurang rapi, lalu kasih saran/perapiannya.'
+    }
+  ];
 
   return `
     <div class="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs">
@@ -970,22 +1346,63 @@ function renderAiDrawer() {
             <div class="min-w-0">
               <div class="text-sm font-semibold flex items-center gap-2">
                 <span>Project Studio AI</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono-code bg-sky-500/15 ps-accent-text">Gen Z Mode</span>
               </div>
               <div class="text-[11px] text-[var(--text-secondary)] truncate">
-                ${escapeHtml(activeProj ? 'Konteks: ' + activeProj.name : 'Mode Tunggal · Perencanaan, Roadmap, Tugas & Analisis')}
+                ${escapeHtml(activeProj ? 'Konteks: ' + activeProj.name : 'Santai, to-the-point & siap bantu eksekusi proyek')}
               </div>
             </div>
           </div>
-          <button id="closeAiDrawerBtn" class="p-2 rounded-full hover:bg-slate-500/15 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition" aria-label="Tutup chat">
-            ${icon('x', 'w-4 h-4')}
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            ${
+              hasAssistantMsg && !aiLoading
+                ? `<button
+                    id="regenerateAiBtn"
+                    type="button"
+                    title="Generate ulang jawaban terakhir"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] hover:text-sky-300 hover:bg-sky-500/10 transition"
+                    aria-label="Regenerate jawaban AI"
+                  >
+                    ${icon('refresh-cw', 'w-3.5 h-3.5')}
+                    <span class="hidden sm:inline">Ulangi</span>
+                  </button>`
+                : ''
+            }
+            <button
+              id="clearAiChatBtn"
+              type="button"
+              title="Bersihkan obrolan AI"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] hover:text-rose-300 hover:bg-rose-500/10 transition"
+              aria-label="Bersihkan obrolan AI"
+            >
+              ${icon('trash-2', 'w-3.5 h-3.5')}
+              <span class="hidden sm:inline">Bersihkan</span>
+            </button>
+            <button id="closeAiDrawerBtn" class="p-2 rounded-full hover:bg-slate-500/15 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition" aria-label="Tutup chat">
+              ${icon('x', 'w-4 h-4')}
+            </button>
+          </div>
         </div>
 
         <div id="aiMessagesContainer" class="ps-chat-scroll flex-1 overflow-y-auto px-4 py-5 space-y-5 text-[13px]">
           ${
             aiError
-              ? `<div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">${escapeHtml(aiError)}</div>`
+              ? (() => {
+                  const isQuotaErr = /429|quota|resource_exhausted|rate.?limit|kuota/i.test(aiError);
+                  const nextReset = getNextDailyResetWitaInfo();
+                  return `
+                    <div class="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs space-y-1.5">
+                      <div class="font-medium">${escapeHtml(aiError)}</div>
+                      ${
+                        isQuotaErr
+                          ? `<div class="pt-1 border-t border-rose-400/20 text-[11px] text-amber-200/95">
+                              Perkiraan reset kuota harian (00.00 PT): <strong class="font-mono-code">${escapeHtml(nextReset.formatted)}</strong>
+                            </div>`
+                          : ''
+                      }
+                    </div>
+                  `;
+                })()
               : ''
           }
           ${
@@ -1002,39 +1419,120 @@ function renderAiDrawer() {
                         </div>
                       `;
                     }
+                    const appliedList = Array.isArray(msg.appliedChanges) ? msg.appliedChanges : [];
+                    const pendingOrDecidedActions = Array.isArray(msg.proposedActions) ? msg.proposedActions : [];
+
                     return `
                       <div class="flex items-start gap-2.5">
                         <div class="w-7 h-7 rounded-full ps-surface-elevated border border-sky-400/25 flex items-center justify-center shrink-0 mt-0.5">
                           ${icon('bot', 'w-3.5 h-3.5 ps-accent-text')}
                         </div>
                         <div class="flex-1 min-w-0 space-y-2.5">
-                          <div class="ps-ai-bubble max-w-[92%] px-4 py-3">
-                            <div class="whitespace-pre-line leading-relaxed">${escapeHtml(msg.text)}</div>
+                          ${
+                            appliedList.length
+                              ? `<div class="max-w-[94%] rounded-xl px-3.5 py-2.5 bg-emerald-500/12 border border-emerald-400/30 space-y-1">
+                                  <div class="text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5">
+                                    ${icon('check-circle-2', 'w-3.5 h-3.5 shrink-0')}
+                                    <span>Perubahan yang sudah diterapkan:</span>
+                                  </div>
+                                  <ul class="list-disc list-inside text-xs text-emerald-100/90 space-y-0.5">
+                                    ${appliedList.map((ch) => `<li>${escapeHtml(ch)}</li>`).join('')}
+                                  </ul>
+                                </div>`
+                              : ''
+                          }
+
+                          <div class="ps-ai-bubble max-w-[94%] px-4 py-3 space-y-2">
+                            ${renderRichText(msg.text)}
+                            <div class="pt-1 flex justify-end">
+                              <button
+                                type="button"
+                                data-copy-msg="${msgIdx}"
+                                class="copy-ai-msg-btn inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] text-[var(--text-secondary)] hover:text-sky-300 hover:bg-slate-500/10 transition"
+                                title="Salin balasan"
+                              >
+                                ${icon('copy', 'w-3 h-3')}
+                                <span>Salin</span>
+                              </button>
+                            </div>
                           </div>
 
                           ${
-                            Array.isArray(msg.proposedActions) && msg.proposedActions.length
-                              ? `<div class="max-w-[92%] space-y-2 pt-0.5">
+                            pendingOrDecidedActions.length
+                              ? `<div class="max-w-[94%] space-y-2 pt-0.5">
                                   <div class="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 px-1">
                                     ${icon('wand-2', 'w-3 h-3 ps-accent-text')}
-                                    <span>Saran tindakan siap diterapkan:</span>
+                                    <span>Pratinjau & Aksi AI:</span>
                                   </div>
-                                  ${msg.proposedActions
-                                    .map(
-                                      (act, actIdx) => `
-                                    <div class="ps-surface rounded-xl p-3 border border-sky-400/25 flex items-center justify-between gap-3">
-                                      <div class="space-y-0.5 min-w-0">
-                                        <div class="font-mono-code text-[10px] uppercase tracking-wider ps-accent-text">${escapeHtml(act.type)}</div>
-                                        <div class="font-semibold text-xs truncate">${escapeHtml(act.title)}</div>
-                                        ${act.description ? `<div class="text-[11px] text-[var(--text-secondary)] line-clamp-2">${escapeHtml(act.description)}</div>` : ''}
+                                  ${pendingOrDecidedActions
+                                    .map((act, actIdx) => {
+                                      const isApplied = Boolean(act.applied);
+                                      const isRejected = Boolean(act.rejected);
+                                      const destructive = isDestructiveAction(act);
+                                      const previewMeta = getActionPreviewText(act);
+
+                                      return `
+                                    <div class="ps-surface rounded-xl p-3 border ${
+                                      isApplied
+                                        ? 'border-emerald-500/30 opacity-85'
+                                        : isRejected
+                                        ? 'border-slate-600/30 opacity-60'
+                                        : destructive
+                                        ? 'border-rose-400/40 bg-rose-500/5'
+                                        : 'border-sky-400/25'
+                                    } space-y-2">
+                                      <div class="flex items-start justify-between gap-2">
+                                        <div class="space-y-0.5 min-w-0">
+                                          <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-mono-code text-[10px] uppercase tracking-wider ${
+                                              destructive ? 'text-rose-300' : 'ps-accent-text'
+                                            }">${escapeHtml(act.type)}</span>
+                                            ${
+                                              destructive && !isApplied && !isRejected
+                                                ? `<span class="px-1.5 py-0.2 rounded text-[10px] bg-rose-500/20 text-rose-300 font-medium">Aksi Hapus · Konfirmasi</span>`
+                                                : ''
+                                            }
+                                          </div>
+                                          <div class="font-semibold text-xs">${escapeHtml(act.title)}</div>
+                                        </div>
                                       </div>
-                                      <button
-                                        data-apply-action="${msgIdx}:${actIdx}"
-                                        class="apply-ai-action-btn shrink-0 px-3 py-1.5 rounded-lg ps-accent-bg text-slate-950 font-semibold text-xs hover:opacity-90 transition"
-                                      >Terapkan</button>
+
+                                      ${
+                                        previewMeta
+                                          ? `<div class="rounded-lg px-2.5 py-1.5 bg-slate-500/10 text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                                              ${escapeHtml(previewMeta)}
+                                            </div>`
+                                          : ''
+                                      }
+
+                                      <div class="flex items-center justify-end gap-1.5 pt-0.5">
+                                        ${
+                                          isApplied
+                                            ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-semibold text-[11px] flex items-center gap-1 cursor-not-allowed">
+                                                ${icon('check', 'w-3 h-3')}
+                                                <span>Sudah Diterapkan</span>
+                                              </span>`
+                                            : isRejected
+                                            ? `<span class="px-2.5 py-1 rounded-lg bg-slate-700/40 text-[var(--text-secondary)] font-medium text-[11px] cursor-not-allowed">
+                                                Ditolak
+                                              </span>`
+                                            : `<button
+                                                data-apply-action="${msgIdx}:${actIdx}"
+                                                class="apply-ai-action-btn px-2.5 py-1.5 rounded-lg ${
+                                                  destructive
+                                                    ? 'bg-rose-400 text-slate-950 hover:bg-rose-300'
+                                                    : 'ps-accent-bg text-slate-950 hover:opacity-90'
+                                                } font-semibold text-xs transition"
+                                              >${destructive ? 'Konfirmasi Hapus' : 'Izinkan'}</button>
+                                              <button
+                                                data-reject-action="${msgIdx}:${actIdx}"
+                                                class="reject-ai-action-btn px-2.5 py-1.5 rounded-lg ps-surface-elevated text-[var(--text-secondary)] hover:text-rose-300 font-medium text-xs transition"
+                                              >Tolak</button>`
+                                        }
+                                      </div>
                                     </div>
-                                  `
-                                    )
+                                  `;
+                                    })
                                     .join('')}
                                 </div>`
                               : ''
@@ -1044,14 +1542,29 @@ function renderAiDrawer() {
                     `;
                   })
                   .join('')
-              : `<div class="h-full flex flex-col items-center justify-center text-center px-6 py-12 space-y-2.5">
-                  <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center">
-                    ${icon('sparkles', 'w-5 h-5 ps-accent-text')}
+              : `<div class="h-full flex flex-col items-center justify-center text-center px-5 py-10 space-y-4">
+                  <div class="space-y-1.5">
+                    <div class="w-11 h-11 mx-auto rounded-2xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center">
+                      ${icon('sparkles', 'w-5 h-5 ps-accent-text')}
+                    </div>
+                    <div class="text-sm font-semibold">Yo! Ada yang mau digaskeun hari ini?</div>
+                    <p class="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
+                      Tanya bebas soal rencana fitur, pecah task, ringkas standup, cek blocker, atau atur roadmap proyekmu.
+                    </p>
                   </div>
-                  <div class="text-sm font-semibold">Mulai ngobrol dengan Project Studio AI</div>
-                  <p class="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
-                    Cukup ketik apa yang kamu butuhkan — mulai dari rencana proyek, roadmap, analisis progres, ide fitur, sampai pembuatan tugas.
-                  </p>
+                  <div class="flex flex-wrap justify-center gap-2 max-w-md">
+                    ${quickChips
+                      .map(
+                        (qc) => `
+                      <button
+                        type="button"
+                        data-quick-prompt="${escapeHtml(qc.prompt)}"
+                        class="quick-ai-chip px-3 py-1.5 rounded-full ps-surface-elevated hover:border-sky-400/60 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+                      >${escapeHtml(qc.label)}</button>
+                    `
+                      )
+                      .join('')}
+                  </div>
                  </div>`
           }
           ${
@@ -1062,20 +1575,34 @@ function renderAiDrawer() {
                   </div>
                   <div class="ps-ai-bubble px-4 py-3 text-xs text-[var(--text-secondary)] flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping inline-block"></span>
-                    <span>Sedang mengetik jawaban...</span>
+                    <span>Lagi nyusun jawaban buat kamu...</span>
                   </div>
                  </div>`
               : ''
           }
         </div>
 
-        <form id="aiChatForm" class="p-3.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div class="px-3.5 pt-2 flex items-center gap-1.5 overflow-x-auto border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          ${quickChips
+            .map(
+              (qc) => `
+            <button
+              type="button"
+              data-quick-prompt="${escapeHtml(qc.prompt)}"
+              class="quick-ai-chip shrink-0 px-2.5 py-1 rounded-lg ps-surface-elevated hover:border-sky-400/50 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition"
+            >${escapeHtml(qc.label)}</button>
+          `
+            )
+            .join('')}
+        </div>
+
+        <form id="aiChatForm" class="p-3.5 pt-2 bg-[var(--bg-surface)]">
           <div class="flex items-center gap-2 ps-surface-elevated rounded-2xl px-3 py-1.5 focus-within:border-sky-400/60 transition">
             <input
               name="prompt"
               required
               autocomplete="off"
-              placeholder="Ketik pesan, rencana, roadmap, atau tugas..."
+              placeholder="Spill rencana, pecah task, cek blocker, atau ngobrol..."
               class="flex-1 bg-transparent py-2 text-[13px] focus:outline-none"
             />
             <button
@@ -1283,6 +1810,13 @@ function bindEvents() {
     render();
   });
 
+  document.getElementById('clearAiChatBtn')?.addEventListener('click', () => {
+    if (!state.aiHistory.length && !aiError) return;
+    state.aiHistory = [];
+    aiError = '';
+    commit();
+  });
+
   document.querySelectorAll('.ask-ai-shortcut').forEach((btn) => {
     btn.addEventListener('click', () => {
       aiDrawerOpen = true;
@@ -1322,11 +1856,36 @@ function bindEvents() {
         mode: aiMode,
         userPrompt: prompt
       });
+      const actions = (Array.isArray(result.proposedActions) ? result.proposedActions : []).map((a) => ({
+        ...a,
+        applied: false,
+        rejected: false
+      }));
+
+      const appliedChanges = [];
+      const remainingActions = [];
+
+      if (isUserDirectCommand(prompt) && actions.length) {
+        for (const act of actions) {
+          if (isDestructiveAction(act)) {
+            remainingActions.push(act);
+          } else {
+            const detail = executeActionData(act, selectedProjectId);
+            act.applied = true;
+            act.appliedDetail = detail;
+            appliedChanges.push(detail);
+          }
+        }
+      } else {
+        remainingActions.push(...actions);
+      }
+
       state.aiHistory.push({
         role: 'assistant',
         text: result.reply,
         mode: aiMode,
-        proposedActions: result.proposedActions
+        appliedChanges,
+        proposedActions: remainingActions
       });
     } catch (err) {
       aiError = err instanceof Error ? err.message : 'Terjadi kesalahan saat menghubungi Gemini API.';
@@ -1341,9 +1900,29 @@ function bindEvents() {
       const pair = (btn.getAttribute('data-apply-action') || '').split(':');
       const msgIdx = Number(pair[0]);
       const actIdx = Number(pair[1]);
-      const action = state.aiHistory[msgIdx]?.proposedActions?.[actIdx];
-      if (action) {
-        applyProposedAction(action, selectedProjectId);
+      applyProposedAction(msgIdx, actIdx, selectedProjectId);
+    });
+  });
+
+  document.querySelectorAll('.reject-ai-action-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pair = (btn.getAttribute('data-reject-action') || '').split(':');
+      const msgIdx = Number(pair[0]);
+      const actIdx = Number(pair[1]);
+      rejectProposedAction(msgIdx, actIdx);
+    });
+  });
+
+  document.querySelectorAll('.delete-stage-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sid = btn.getAttribute('data-delete-stage');
+      const targetStage = state.stages.find((s) => s.id === sid);
+      if (targetStage) {
+        const pid = targetStage.projectId;
+        state.stages = state.stages.filter((s) => s.id !== sid);
+        reindexProjectStages(pid);
+        recordActivity(state, { projectId: pid, action: 'Menghapus Tahap Roadmap', detail: targetStage.title });
+        commit();
       }
     });
   });
@@ -1519,6 +2098,106 @@ function bindEvents() {
     state.owner.geminiModel = String(fd.get('geminiModel') || 'gemini-3.8-flash');
     state.owner.geminiApiKey = String(fd.get('geminiApiKey') || '').trim();
     commit();
+  });
+
+
+  document.querySelectorAll('.quick-ai-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (aiLoading) return;
+      const qPrompt = btn.getAttribute('data-quick-prompt') || '';
+      const input = document.querySelector('#aiChatForm input[name="prompt"]');
+      const form = document.getElementById('aiChatForm');
+      if (input && form && qPrompt) {
+        input.value = qPrompt;
+        form.requestSubmit();
+      }
+    });
+  });
+
+  document.querySelectorAll('.copy-ai-msg-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const idx = Number(btn.getAttribute('data-copy-msg'));
+      const msg = state.aiHistory[idx];
+      if (!msg?.text) return;
+      try {
+        await navigator.clipboard.writeText(msg.text);
+        const span = btn.querySelector('span');
+        if (span) {
+          const prev = span.textContent;
+          span.textContent = 'Tersalin!';
+          setTimeout(() => {
+            span.textContent = prev || 'Salin';
+          }, 1400);
+        }
+      } catch {
+        // fallback ignored
+      }
+    });
+  });
+
+  document.getElementById('regenerateAiBtn')?.addEventListener('click', async () => {
+    if (aiLoading || !state.aiHistory.length) return;
+    let lastUserPrompt = '';
+    for (let i = state.aiHistory.length - 1; i >= 0; i -= 1) {
+      if (state.aiHistory[i].role === 'user') {
+        lastUserPrompt = state.aiHistory[i].text;
+        break;
+      }
+    }
+    if (!lastUserPrompt) return;
+
+    // Remove trailing assistant message if present
+    if (state.aiHistory[state.aiHistory.length - 1]?.role === 'assistant') {
+      state.aiHistory.pop();
+    }
+
+    aiError = '';
+    aiLoading = true;
+    render();
+
+    try {
+      const result = await askProjectStudioAI({
+        state,
+        projectId: selectedProjectId,
+        mode: aiMode,
+        userPrompt: lastUserPrompt
+      });
+      const actions = (Array.isArray(result.proposedActions) ? result.proposedActions : []).map((a) => ({
+        ...a,
+        applied: false,
+        rejected: false
+      }));
+
+      const appliedChanges = [];
+      const remainingActions = [];
+      if (isUserDirectCommand(lastUserPrompt) && actions.length) {
+        for (const act of actions) {
+          if (isDestructiveAction(act)) {
+            remainingActions.push(act);
+          } else {
+            const detail = executeActionData(act, selectedProjectId);
+            act.applied = true;
+            act.appliedDetail = detail;
+            appliedChanges.push(detail);
+          }
+        }
+      } else {
+        remainingActions.push(...actions);
+      }
+
+      state.aiHistory.push({
+        role: 'assistant',
+        text: result.reply,
+        mode: aiMode,
+        appliedChanges,
+        proposedActions: remainingActions
+      });
+    } catch (err) {
+      aiError = err instanceof Error ? err.message : 'Terjadi kesalahan saat menghubungi Gemini API.';
+    } finally {
+      aiLoading = false;
+      commit();
+    }
   });
 
   document.getElementById('resetWorkspaceBtn')?.addEventListener('click', () => {

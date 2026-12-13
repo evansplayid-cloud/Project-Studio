@@ -10,6 +10,12 @@ export function buildProjectContext(state, projectId = null) {
       hasProject: false,
       summary: 'Belum ada proyek yang dibuat di workspace ini.',
       projectsCount: state.projects.length,
+      allProjects: state.projects.map((p) => ({
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        currentStage: p.currentStage
+      })),
       pendingTasksCount: state.tasks.filter((t) => t.status !== 'Completed').length
     };
   }
@@ -47,6 +53,7 @@ export function buildProjectContext(state, projectId = null) {
         deadline: t.deadline || null,
         description: t.description || ''
       })),
+    completedTasksCount: tasks.filter((t) => t.status === 'Completed').length,
     milestones: milestones.map((m) => ({
       title: m.title,
       targetDate: m.targetDate || null,
@@ -67,18 +74,29 @@ const RESPONSE_SCHEMA = {
   properties: {
     reply: {
       type: 'STRING',
-      description: 'Penjelasan utama, analisis, saran, atau rencana dalam bahasa Indonesia yang jelas dan terstruktur.'
+      description:
+        'Jawaban utama dalam bahasa Indonesia yang santai ala Gen Z (ramah, to-the-point, suportif, tidak kaku/baku berlebihan) dan terformat kaya (bold **...**, italic *...*, bullet/numbered list, blockquote > ..., kotak info :::box ... :::, atau tabel markdown | col | col |).'
     },
     proposed_actions: {
       type: 'ARRAY',
-      description: 'Daftar usulan perubahan data proyek yang memerlukan persetujuan pengguna sebelum diterapkan.',
+      description: 'Daftar usulan perubahan data proyek.',
       items: {
         type: 'OBJECT',
         properties: {
           type: {
             type: 'STRING',
-            enum: ['add_roadmap_stage', 'create_task', 'save_analysis_journal', 'create_journal', 'create_milestone']
+            enum: [
+              'add_roadmap_stage',
+              'delete_roadmap_stage',
+              'deduplicate_roadmap_stages',
+              'create_task',
+              'delete_task',
+              'save_analysis_journal',
+              'create_journal',
+              'create_milestone'
+            ]
           },
+          match_title: { type: 'STRING' },
           title: { type: 'STRING' },
           description: { type: 'STRING' },
           priority: { type: 'STRING', enum: ['Low', 'Medium', 'High', 'Critical'] },
@@ -106,11 +124,13 @@ export async function askProjectStudioAI({ state, projectId, mode, userPrompt })
   const context = buildProjectContext(state, projectId);
 
   const systemInstruction = [
-    'Anda adalah Project Studio AI, asisten manajemen pengembangan aplikasi pribadi berbahasa Indonesia.',
-    'Selalu gunakan data konteks proyek yang diberikan untuk menjawab secara spesifik, realistis, dan terukur.',
-    'Anda beroperasi dalam mode tunggal serbaguna yang mencakup perencanaan (planning), pembuatan roadmap, saran/optimasi, analisis proyek, pembuatan tugas/task, jurnal, milestone, serta tanya jawab umum secara otomatis sesuai konteks permintaan pengguna.',
-    'Jika pengguna meminta roadmap, tugas, analisis, jurnal, atau milestone, sertakan usulan terstruktur pada proposed_actions agar pengguna bisa meninjau dan menyetujuinya.',
-    'Jika tidak ada perubahan data yang diperlukan, kembalikan proposed_actions sebagai array kosong [].'
+    'Kamu adalah Project Studio AI, co-pilot manajemen proyek aplikasi pribadi yang asik, santai ala Gen Z, suportif, jelas, dan nggak kaku/menggurui.',
+    'Gunakan gaya bahasa santai natural (seperti "gas", "gaskeun", "noted", "spill", "vibes", "biar nggak boncos/keteteran") tanpa lebay berlebihan dan tetap fokus membantu eksekusi proyek.',
+    'Selalu gunakan data konteks proyek yang diberikan agar saran, breakdown task, standup summary, atau deteksi blocker/risiko jadwal relevan dan realistis.',
+    'Format jawaban `reply` supaya hidup dan variatif seperti AI modern: gunakan **teks tebal** untuk poin penting, *teks miring* untuk penekanan/istilah, bullet/numbered list, blockquote (`> ...`), tabel markdown (`| Kolom 1 | Kolom 2 |`) bila membandingkan item/prioritas, dan blok kotak khusus (`:::box Judul Kotak\nisi teks\n:::`) untuk highlight penting atau ringkasan.',
+    'Jika pengguna menyuruh/memerintahkan menambah, membuat, menghapus, merapikan, atau membersihkan data (roadmap, task, duplikasi, jurnal, milestone), masukkan aksi yang sesuai pada `proposed_actions`.',
+    'Jika AI menyarankan perubahan baru yang bersifat rekomendasi/opsional, masukkan juga pada `proposed_actions` agar pengguna bisa meninjau (pratinjau, Izinkan, atau Tolak).',
+    'Jika tidak ada aksi data yang diperlukan, kembalikan `proposed_actions` sebagai array kosong [].'
   ].join(' ');
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -140,7 +160,7 @@ ${userPrompt}`
         }
       ],
       generationConfig: {
-        temperature: 0.4,
+        temperature: 0.55,
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA
       }
