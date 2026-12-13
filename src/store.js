@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'project_studio_workspace_v3';
+const STORAGE_KEY = 'project_studio_workspace_v4';
 
 export const PRIORITY_WEIGHTS = {
   Low: 1,
@@ -29,7 +29,7 @@ export function createEmptyState() {
       theme: 'dark',
       accentColor: '#38BDF8',
       geminiApiKey: '',
-      geminiModel: 'gemini-4-hydrogen'
+      geminiModel: 'gemini-2.5-flash'
     },
     lastOpenedProjectId: null,
     projects: [],
@@ -134,5 +134,5 @@ export function getResolvedModel(owner) {
   } catch {
     // ignore
   }
-  return (owner?.geminiModel || '').trim() || envModel || 'gemini-4-hydrogen';
+  return (owner?.geminiModel || '').trim() || envModel || 'gemini-2.5-flash';
 }

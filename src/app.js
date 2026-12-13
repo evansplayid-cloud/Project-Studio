@@ -144,7 +144,7 @@ function renderSidebar() {
     { id: 'activity', label: 'Activity History', icon: 'history' },
     { id: 'documents', label: 'Documents', icon: 'file-text' },
     { id: 'analytics', label: 'Analytics', icon: 'bar-chart-2' },
-    { id: 'settings', label: 'Settings', icon: 'settings' }
+    { id: 'settings', label: 'Pengaturan', icon: 'settings' }
   ];
 
   const hasKey = Boolean(getResolvedApiKey(state.owner));
@@ -930,9 +930,8 @@ function renderSecondaryPages() {
           <div>
             <label class="block text-[var(--text-secondary)] mb-1">Model Gemini</label>
             <select name="geminiModel" class="w-full px-3 py-2 rounded-lg ps-surface-elevated">
-              <option value="gemini-4-hydrogen" ${resolvedModel === 'gemini-4-hydrogen' ? 'selected' : ''}>gemini-4-hydrogen</option>
-              <option value="gemini-4-neon" ${resolvedModel === 'gemini-4-neon' ? 'selected' : ''}>gemini-4-neon</option>
-              <option value="gemini-4-carbon" ${resolvedModel === 'gemini-4-carbon' ? 'selected' : ''}>gemini-4-carbon</option>
+              <option value="gemini-2.5-flash" ${resolvedModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash</option>
+              <option value="gemini-2.5-pro" ${resolvedModel === 'gemini-2.5-pro' ? 'selected' : ''}>gemini-2.5-pro</option>
             </select>
           </div>
         </div>
@@ -1499,7 +1498,7 @@ function bindEvents() {
     state.owner.name = String(fd.get('ownerName') || 'Project Owner').trim();
     state.owner.workspaceName = String(fd.get('workspaceName') || 'Project Studio').trim();
     state.owner.theme = String(fd.get('theme') || 'dark');
-    state.owner.geminiModel = String(fd.get('geminiModel') || 'gemini-4-hydrogen');
+    state.owner.geminiModel = String(fd.get('geminiModel') || 'gemini-2.5-flash');
     state.owner.geminiApiKey = String(fd.get('geminiApiKey') || '').trim();
     commit();
   });

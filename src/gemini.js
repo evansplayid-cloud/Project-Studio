@@ -98,7 +98,7 @@ export async function askProjectStudioAI({ state, projectId, mode, userPrompt })
   const apiKey = getResolvedApiKey(state.owner);
   if (!apiKey) {
     throw new Error(
-      'API Key Gemini belum ditemukan. Tambahkan VITE_GEMINI_API_KEY di Environment Variables Netlify (lalu redeploy) atau isi di halaman Settings.'
+      'API Key Gemini belum ditemukan. Tambahkan VITE_GEMINI_API_KEY di Environment Variables Netlify (lalu redeploy) atau isi di halaman Pengaturan.'
     );
   }
 
