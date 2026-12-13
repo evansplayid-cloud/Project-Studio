@@ -1,34 +1,18 @@
-# Project Studio
+# Project Studio + Project Studio AI
 
-Personal, local-first project management workspace. No Supabase, no server database, and no account required.
+Pusat kendali proyek pengembangan aplikasi pribadi dengan tema **Midnight Navy**, ikon vektor **Lucide**, penghitungan progres berbasis bobot tugas, dan asisten **Project Studio AI** berbasis **Gemini API**.
 
-## Run locally
+## Struktur Folder
+- `index.html` — Entry HTML & konfigurasi font (`Inter` & `JetBrains Mono`)
+- `src/styles.css` — Tema Midnight Navy, border tipis, dan komponen layout
+- `src/store.js` — Manajemen state lokal, kalkulasi progres berbasis bobot tugas, snapshot, & helper aman tanpa error saat kosong
+- `src/gemini.js` — Koneksi ke Gemini API (`gemini-4-hydrogen` / `gemini-4-neon`), pembacaan konteks proyek aktif, dan generator *Action Cards* yang membutuhkan persetujuan pengguna
+- `src/app.js` — Render antarmuka seluruh halaman, tab proyek, modal, dan panel AI
 
-You can open `index.html` directly in a modern browser. For the most reliable file-storage behavior, serve this folder with a local static server, for example:
+## Cara Menghubungkan ke Environment Variable Netlify
+1. Buka dashboard **Netlify** -> pilih situs Anda -> **Site configuration** -> **Environment variables**.
+2. Tambahkan variabel `VITE_GEMINI_API_KEY` dengan nilai API Key Gemini Anda (opsional: `VITE_GEMINI_MODEL` dengan nilai `gemini-4-hydrogen` atau `gemini-4-neon`).
+3. Lakukan **Deploy / Redeploy** agar variabel terbaca saat proses build.
+4. Anda juga tetap bisa mengisi atau menimpa API Key secara manual di menu **Settings** di dalam aplikasi jika menguji secara lokal.
 
-```bash
-python -m http.server 8000
-```
-
-Then open `http://localhost:8000`.
-
-## Storage model
-
-- LocalStorage: projects, roadmap stages, tasks, journal entries, activity history, and preferences.
-- IndexedDB: uploaded document blobs.
-- Backup: Settings → Export workspace downloads a JSON backup of structured workspace data. Uploaded document files are stored separately in IndexedDB and are not embedded in the JSON backup; download important files individually before moving browsers/devices.
-
-## Important limitations
-
-Data belongs to the browser profile and device where it was created. Clearing site data, browser storage eviction, or changing devices can make it unavailable. Export backups regularly. This app has no cloud sync, multi-user collaboration, or server-side recovery.
-
-## Included features
-
-- Overview dashboard and project portfolio
-- Project creation and progress calculated from completed roadmap stages
-- Task board with status and priority
-- Editable roadmap stage statuses and custom stages
-- Development journal
-- Local document uploads/downloads using IndexedDB
-- Analytics and JSON export/import
-- Responsive desktop and mobile layout
+> Catatan keamanan: Karena ini berjalan di sisi browser untuk workspace pribadi, variabel `VITE_*` akan masuk ke bundle frontend. Untuk penggunaan publik multi-user, pindahkan pemanggilan API ke server/serverless function.
