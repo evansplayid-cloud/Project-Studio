@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#080f1d" />
+  <title>Project Studio — Personal Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" aria-label="Project Studio home">
+        <span class="brand-mark"><i data-lucide="layers-3"></i></span>
+        <span><strong>PROJECT</strong><small>STUDIO</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav class="nav-list" aria-label="Navigasi utama">
+        <button class="nav-item active" data-page="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+        <button class="nav-item" data-page="projects"><i data-lucide="folder-kanban"></i><span>My Projects</span><b id="navProjectCount">0</b></button>
+        <button class="nav-item" data-page="tasks"><i data-lucide="list-checks"></i><span>Tasks & Activities</span></button>
+        <button class="nav-item" data-page="roadmap"><i data-lucide="milestone"></i><span>Roadmap</span></button>
+        <button class="nav-item" data-page="journal"><i data-lucide="notebook-pen"></i><span>Development Journal</span></button>
+        <button class="nav-item" data-page="documents"><i data-lucide="files"></i><span>Documents</span></button>
+        <button class="nav-item" data-page="analytics"><i data-lucide="chart-no-axes-combined"></i><span>Analytics</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="storage-card"><div class="storage-icon"><i data-lucide="hard-drive"></i></div><div><strong>Local workspace</strong><small>Data tersimpan di browser ini</small></div><span class="online-dot"></span></div>
+        <button class="nav-item" data-page="settings"><i data-lucide="settings"></i><span>Settings</span></button>
+        <div class="profile-row"><div class="avatar">PS</div><div><strong>Project Owner</strong><small>Personal account</small></div><i data-lucide="chevrons-up-down"></i></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="top-left"><button class="icon-btn mobile-menu" id="menuBtn" aria-label="Buka menu"><i data-lucide="menu"></i></button><div class="breadcrumbs"><span>Workspace</span><i data-lucide="chevron-right"></i><strong id="crumbCurrent">Overview</strong></div></div>
+        <div class="top-actions"><span class="local-status"><span class="online-dot"></span> All changes saved locally</span><button class="icon-btn" id="quickBackup" title="Backup data"><i data-lucide="cloud-download"></i></button><div class="avatar small-avatar">PS</div></div>
+      </header>
+      <div class="content" id="content"></div>
+      <footer class="footer"><span>PROJECT STUDIO <span class="muted">· Personal project workspace</span></span><span>Local-first by design <span class="footer-dot">✦</span></span></footer>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <dialog id="projectDialog" class="modal"><form id="projectForm" method="dialog"><div class="modal-head"><div><span class="eyebrow">NEW WORKSPACE</span><h2>Create project</h2></div><button type="button" class="icon-btn" data-close="projectDialog"><i data-lucide="x"></i></button></div><label>Nama proyek<input name="name" required maxlength="60" placeholder="Contoh: Project Atlas" /></label><label>Deskripsi<textarea name="description" rows="3" placeholder="Ceritakan singkat tentang proyek ini..."></textarea></label><div class="form-grid"><label>Kategori<select name="category"><option>Application</option><option>Website</option><option>Design</option><option>Other</option></select></label><label>Target selesai<input name="targetDate" type="date" /></label></div><label>Warna aksen<select name="color"><option value="#55a6ff">Sky Blue</option><option value="#9b8cff">Violet</option><option value="#40c9a2">Mint</option><option value="#ffad66">Orange</option></select></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="projectDialog">Cancel</button><button class="btn btn-primary" type="submit">Create project <i data-lucide="arrow-right"></i></button></div></form></dialog>
+  <dialog id="taskDialog" class="modal"><form id="taskForm" method="dialog"><div class="modal-head"><div><span class="eyebrow">WORK ITEM</span><h2>Add a task</h2></div><button type="button" class="icon-btn" data-close="taskDialog"><i data-lucide="x"></i></button></div><label>Nama tugas<input name="title" required placeholder="Apa yang perlu dikerjakan?" /></label><label>Project<select name="projectId" id="taskProjectSelect"></select></label><div class="form-grid"><label>Prioritas<select name="priority"><option>Medium</option><option>Low</option><option>High</option><option>Critical</option></select></label><label>Deadline<input name="dueDate" type="date" /></label></div><label>Status<select name="status"><option>Todo</option><option>In Progress</option><option>Done</option></select></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="taskDialog">Cancel</button><button class="btn btn-primary" type="submit">Add task <i data-lucide="plus"></i></button></div></form></dialog>
+  <dialog id="journalDialog" class="modal"><form id="journalForm" method="dialog"><div class="modal-head"><div><span class="eyebrow">DEVELOPMENT LOG</span><h2>New journal entry</h2></div><button type="button" class="icon-btn" data-close="journalDialog"><i data-lucide="x"></i></button></div><label>Judul<input name="title" required placeholder="Contoh: Database structure finalized" /></label><label>Project<select name="projectId" id="journalProjectSelect"></select></label><label>Kategori<select name="category"><option>Development</option><option>Design</option><option>Research</option><option>Bug Fix</option><option>Decision</option></select></label><label>Catatan<textarea name="body" rows="5" required placeholder="Apa yang dikerjakan, hasilnya, dan apa langkah berikutnya?"></textarea></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="journalDialog">Cancel</button><button class="btn btn-primary" type="submit">Save entry <i data-lucide="check"></i></button></div></form></dialog>
+  <dialog id="stageDialog" class="modal"><form id="stageForm" method="dialog"><div class="modal-head"><div><span class="eyebrow">PROJECT ROADMAP</span><h2>Add a stage</h2></div><button type="button" class="icon-btn" data-close="stageDialog"><i data-lucide="x"></i></button></div><label>Project<select name="projectId" id="stageProjectSelect"></select></label><label>Nama tahap<input name="title" required placeholder="Contoh: Performance optimization" /></label><label>Deskripsi<textarea name="description" rows="3" placeholder="Tujuan tahap ini..."></textarea></label><div class="modal-actions"><button type="button" class="btn btn-ghost" data-close="stageDialog">Cancel</button><button class="btn btn-primary" type="submit">Add stage <i data-lucide="plus"></i></button></div></form></dialog>
+  <dialog id="journalViewDialog" class="modal"><div id="journalView"></div></dialog>
+  <input type="file" id="fileInput" hidden multiple />
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
