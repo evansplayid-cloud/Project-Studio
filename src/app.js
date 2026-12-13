@@ -16,12 +16,12 @@ let activeRoute = 'overview';
 let selectedProjectId = state.lastOpenedProjectId || null;
 let activeProjectTab = 'overview';
 let aiDrawerOpen = false;
-let aiMode = UNIFIED_AI_MODE;
 let aiLoading = false;
 let aiError = '';
 let mobileMenuOpen = false;
 
 const UNIFIED_AI_MODE = 'Project Studio AI';
+let aiMode = UNIFIED_AI_MODE;
 
 function icon(name, cls = 'w-4 h-4') {
   return `<i data-lucide="${name}" class="${cls}"></i>`;
