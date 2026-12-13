@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'project_studio_workspace_v2';
+const STORAGE_KEY = 'project_studio_workspace_v3';
 
 export const PRIORITY_WEIGHTS = {
   Low: 1,

@@ -160,7 +160,7 @@ function renderSidebar() {
             <div class="font-semibold text-sm truncate">${escapeHtml(state.owner.workspaceName || 'Project Studio')}</div>
             <div class="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-              <span>Personal Workspace</span>
+              <span>Ruang Kerja Pribadi</span>
             </div>
           </div>
         </div>
@@ -198,7 +198,7 @@ function renderSidebar() {
           </span>
           <span class="px-1.5 py-0.5 rounded text-[10px] font-mono-code ${
             hasKey ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-300'
-          }">${hasKey ? 'KEY READY' : 'NO KEY'}</span>
+          }">${hasKey ? 'SIAP' : 'TANPA KEY'}</span>
         </button>
 
         <div class="px-2.5 py-1.5 rounded-lg bg-slate-500/5 flex items-center justify-between text-xs">
@@ -232,23 +232,23 @@ function renderOverview() {
     <div class="space-y-6">
       <div class="grid grid-cols-2 xl:grid-cols-5 gap-3.5">
         <div class="ps-surface rounded-xl p-4">
-          <div class="text-xs text-[var(--text-secondary)]">Total Projects</div>
+          <div class="text-xs text-[var(--text-secondary)]">Total Proyek</div>
           <div class="text-2xl font-semibold mt-1 font-mono-code">${totalProjects}</div>
         </div>
         <div class="ps-surface rounded-xl p-4">
-          <div class="text-xs text-[var(--text-secondary)]">Active Projects</div>
+          <div class="text-xs text-[var(--text-secondary)]">Proyek Aktif</div>
           <div class="text-2xl font-semibold mt-1 font-mono-code ps-accent-text">${activeProjects}</div>
         </div>
         <div class="ps-surface rounded-xl p-4">
-          <div class="text-xs text-[var(--text-secondary)]">Completed Projects</div>
+          <div class="text-xs text-[var(--text-secondary)]">Proyek Selesai</div>
           <div class="text-2xl font-semibold mt-1 font-mono-code text-emerald-400">${completedProjects}</div>
         </div>
         <div class="ps-surface rounded-xl p-4">
-          <div class="text-xs text-[var(--text-secondary)]">Pending Tasks</div>
+          <div class="text-xs text-[var(--text-secondary)]">Tugas Tertunda</div>
           <div class="text-2xl font-semibold mt-1 font-mono-code text-amber-300">${pendingTasks}</div>
         </div>
         <div class="ps-surface rounded-xl p-4 col-span-2 xl:col-span-1">
-          <div class="text-xs text-[var(--text-secondary)]">Overall Progress</div>
+          <div class="text-xs text-[var(--text-secondary)]">Progres Keseluruhan</div>
           <div class="text-2xl font-semibold mt-1 font-mono-code">${avgProgress}%</div>
         </div>
       </div>
@@ -258,7 +258,7 @@ function renderOverview() {
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 text-sm font-semibold">
               ${icon('play-circle', 'w-4 h-4 ps-accent-text')}
-              <span>Continue Working</span>
+              <span>Lanjutkan Pengerjaan</span>
             </div>
             ${
               lastProj
@@ -280,7 +280,7 @@ function renderOverview() {
                   <p class="text-xs text-[var(--text-secondary)] mt-0.5">${escapeHtml(lastProj.description || 'Belum ada deskripsi proyek.')}</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-md text-xs font-mono-code bg-sky-500/15 ps-accent-text">
-                  ${escapeHtml(lastProj.currentStage || 'Planning')}
+                  ${escapeHtml(lastProj.currentStage || 'Perencanaan')}
                 </span>
               </div>
               <div class="space-y-1.5">
@@ -309,7 +309,7 @@ function renderOverview() {
           }
 
           <div class="space-y-2.5 pt-2">
-            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Recent Activities</div>
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Aktivitas Terbaru</div>
             ${
               recentActivities.length
                 ? recentActivities
@@ -334,7 +334,7 @@ function renderOverview() {
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 text-sm font-semibold">
               ${icon('flag', 'w-4 h-4 ps-accent-text')}
-              <span>Upcoming Milestones</span>
+              <span>Milestone Terdekat</span>
             </div>
             <span class="text-xs font-mono-code text-[var(--text-secondary)]">${upcomingMilestones.length}</span>
           </div>
@@ -370,12 +370,12 @@ function renderProjectsList() {
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-semibold">My Projects (${state.projects.length})</h2>
+          <h2 class="text-base font-semibold">Daftar Proyek (${state.projects.length})</h2>
           <p class="text-xs text-[var(--text-secondary)]">Kelola seluruh proyek pengembangan aplikasi Anda.</p>
         </div>
         <button id="openNewProjectModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg ps-accent-bg text-slate-950 text-xs font-semibold">
           ${icon('plus', 'w-4 h-4')}
-          <span>New Project</span>
+          <span>Proyek Baru</span>
         </button>
       </div>
 
@@ -430,7 +430,7 @@ function renderProjectsList() {
             </div>`
           : `<div class="ps-surface rounded-xl p-10 text-center space-y-3">
               <div class="text-sm font-medium">Belum ada proyek tersimpan</div>
-              <p class="text-xs text-[var(--text-secondary)]">Klik tombol <strong>New Project</strong> untuk memulai proyek baru dari nol.</p>
+              <p class="text-xs text-[var(--text-secondary)]">Klik tombol <strong>Proyek Baru</strong> untuk memulai proyek baru dari nol.</p>
             </div>`
       }
     </div>
@@ -445,7 +445,7 @@ function renderProjectDetail() {
         <div class="text-sm font-medium">Pilih atau buat proyek terlebih dahulu</div>
         <button id="openNewProjectModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg ps-accent-bg text-slate-950 text-xs font-semibold">
           ${icon('plus', 'w-4 h-4')}
-          <span>New Project</span>
+          <span>Proyek Baru</span>
         </button>
       </div>
     `;
@@ -460,13 +460,13 @@ function renderProjectDetail() {
   const pActivities = state.activities.filter((a) => a.projectId === proj.id);
 
   const tabs = [
-    { id: 'overview', label: 'Overview' },
-    { id: 'tasks', label: `Tasks (${pTasks.length})` },
+    { id: 'overview', label: 'Ringkasan' },
+    { id: 'tasks', label: `Tugas (${pTasks.length})` },
     { id: 'roadmap', label: `Roadmap (${pStages.length})` },
-    { id: 'journal', label: `Journal (${pJournals.length})` },
-    { id: 'documents', label: `Documents (${pDocs.length})` },
-    { id: 'activity', label: `Activity (${pActivities.length})` },
-    { id: 'settings', label: 'Settings' }
+    { id: 'journal', label: `Jurnal (${pJournals.length})` },
+    { id: 'documents', label: `Dokumen (${pDocs.length})` },
+    { id: 'activity', label: `Aktivitas (${pActivities.length})` },
+    { id: 'settings', label: 'Pengaturan' }
   ];
 
   let tabContent = '';
@@ -825,7 +825,7 @@ function renderSecondaryPages() {
   if (activeRoute === 'activity') {
     return `
       <div class="ps-surface rounded-xl p-5 space-y-2">
-        <h2 class="text-base font-semibold mb-2">Activity History (${state.activities.length})</h2>
+        <h2 class="text-base font-semibold mb-2">Riwayat Aktivitas (${state.activities.length})</h2>
         ${
           state.activities.length
             ? state.activities
@@ -847,7 +847,7 @@ function renderSecondaryPages() {
   if (activeRoute === 'documents') {
     return `
       <div class="ps-surface rounded-xl p-5 space-y-2">
-        <h2 class="text-base font-semibold mb-2">Documents (${state.documents.length})</h2>
+        <h2 class="text-base font-semibold mb-2">Dokumen Proyek (${state.documents.length})</h2>
         ${
           state.documents.length
             ? state.documents
@@ -870,7 +870,7 @@ function renderSecondaryPages() {
   if (activeRoute === 'analytics') {
     return `
       <div class="ps-surface rounded-xl p-5 space-y-4">
-        <h2 class="text-base font-semibold">Analytics Progres Proyek</h2>
+        <h2 class="text-base font-semibold">Analitik Progres Proyek</h2>
         ${
           state.projects.length
             ? `<div class="space-y-3">
@@ -897,14 +897,13 @@ function renderSecondaryPages() {
     `;
   }
 
-  // Settings
   const resolvedKey = getResolvedApiKey(state.owner);
   const resolvedModel = getResolvedModel(state.owner);
 
   return `
     <div class="ps-surface rounded-xl p-5 space-y-5 max-w-2xl">
       <div>
-        <h2 class="text-base font-semibold">Settings & Gemini API</h2>
+        <h2 class="text-base font-semibold">Pengaturan & Gemini API</h2>
         <p class="text-xs text-[var(--text-secondary)]">Konfigurasi workspace, tema, dan koneksi Gemini API Key (mendukung Environment Variable Netlify).</p>
       </div>
 
@@ -924,8 +923,8 @@ function renderSecondaryPages() {
           <div>
             <label class="block text-[var(--text-secondary)] mb-1">Tema Tampilan</label>
             <select name="theme" class="w-full px-3 py-2 rounded-lg ps-surface-elevated">
-              <option value="dark" ${state.owner.theme === 'dark' ? 'selected' : ''}>Midnight Navy (Dark)</option>
-              <option value="light" ${state.owner.theme === 'light' ? 'selected' : ''}>Light Mode</option>
+              <option value="dark" ${state.owner.theme === 'dark' ? 'selected' : ''}>Midnight Navy (Gelap)</option>
+              <option value="light" ${state.owner.theme === 'light' ? 'selected' : ''}>Mode Terang</option>
             </select>
           </div>
           <div>
@@ -1167,14 +1166,14 @@ function render() {
 
   const pageTitleMap = {
     overview: 'Overview',
-    projects: 'My Projects',
-    'project-detail': 'Project Workspace',
-    tasks: 'Tasks & Activities',
+    projects: 'Daftar Proyek',
+    'project-detail': 'Ruang Kerja Proyek',
+    tasks: 'Tugas & Aktivitas',
     roadmap: 'Roadmap',
-    activity: 'Activity History',
-    documents: 'Documents',
-    analytics: 'Analytics',
-    settings: 'Settings'
+    activity: 'Riwayat Aktivitas',
+    documents: 'Dokumen',
+    analytics: 'Analitik',
+    settings: 'Pengaturan'
   };
 
   root.innerHTML = `
@@ -1196,7 +1195,7 @@ function render() {
             </button>
             <button id="headerNewProjectBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg ps-accent-bg text-slate-950 text-xs font-semibold">
               ${icon('plus', 'w-3.5 h-3.5')}
-              <span>New Project</span>
+              <span>Proyek Baru</span>
             </button>
           </div>
         </header>
