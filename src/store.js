@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'project_studio_workspace_v4';
+const STORAGE_KEY = 'project_studio_workspace_v4_1';
 
 export const PRIORITY_WEIGHTS = {
   Low: 1,
@@ -20,6 +20,12 @@ export const DEFAULT_STAGES_TEMPLATE = [
   'Launching'
 ];
 
+export const AVAILABLE_GEMINI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash'
+];
+
 export function createEmptyState() {
   return {
     owner: {
@@ -29,7 +35,7 @@ export function createEmptyState() {
       theme: 'dark',
       accentColor: '#38BDF8',
       geminiApiKey: '',
-      geminiModel: 'gemini-2.5-flash'
+      geminiModel: 'gemini-3.8-flash'
     },
     lastOpenedProjectId: null,
     projects: [],
@@ -46,14 +52,24 @@ export function createEmptyState() {
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('project_studio_workspace_v4');
     if (!raw) return createEmptyState();
     const parsed = JSON.parse(raw);
     const base = createEmptyState();
+    const loadedModel = (parsed.owner?.geminiModel || '').trim();
+    const normalizedModel =
+      !loadedModel || loadedModel === 'gemini-2.5-pro' || loadedModel === 'gemini-2.5-flash'
+        ? 'gemini-3.8-flash'
+        : loadedModel;
+
     return {
       ...base,
       ...parsed,
-      owner: { ...base.owner, ...(parsed.owner || {}) },
+      owner: {
+        ...base.owner,
+        ...(parsed.owner || {}),
+        geminiModel: normalizedModel
+      },
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       stages: Array.isArray(parsed.stages) ? parsed.stages : [],
       tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
@@ -134,5 +150,9 @@ export function getResolvedModel(owner) {
   } catch {
     // ignore
   }
-  return (owner?.geminiModel || '').trim() || envModel || 'gemini-2.5-flash';
+  const candidate = (owner?.geminiModel || '').trim() || envModel || 'gemini-3.8-flash';
+  if (candidate === 'gemini-2.5-pro' || candidate === 'gemini-2.5-flash') {
+    return 'gemini-3.8-flash';
+  }
+  return candidate;
 }

@@ -930,8 +930,9 @@ function renderSecondaryPages() {
           <div>
             <label class="block text-[var(--text-secondary)] mb-1">Model Gemini</label>
             <select name="geminiModel" class="w-full px-3 py-2 rounded-lg ps-surface-elevated">
-              <option value="gemini-2.5-flash" ${resolvedModel === 'gemini-2.5-flash' ? 'selected' : ''}>gemini-2.5-flash</option>
-              <option value="gemini-2.5-pro" ${resolvedModel === 'gemini-2.5-pro' ? 'selected' : ''}>gemini-2.5-pro</option>
+              <option value="gemini-3.8-flash" ${resolvedModel === 'gemini-3.8-flash' ? 'selected' : ''}>gemini-3.8-flash</option>
+              <option value="gemini-3.5-flash-lite" ${resolvedModel === 'gemini-3.5-flash-lite' ? 'selected' : ''}>gemini-3.5-flash-lite</option>
+              <option value="gemini-3.6-flash" ${resolvedModel === 'gemini-3.6-flash' ? 'selected' : ''}>gemini-3.6-flash</option>
             </select>
           </div>
         </div>
@@ -1498,7 +1499,7 @@ function bindEvents() {
     state.owner.name = String(fd.get('ownerName') || 'Project Owner').trim();
     state.owner.workspaceName = String(fd.get('workspaceName') || 'Project Studio').trim();
     state.owner.theme = String(fd.get('theme') || 'dark');
-    state.owner.geminiModel = String(fd.get('geminiModel') || 'gemini-2.5-flash');
+    state.owner.geminiModel = String(fd.get('geminiModel') || 'gemini-3.8-flash');
     state.owner.geminiApiKey = String(fd.get('geminiApiKey') || '').trim();
     commit();
   });
